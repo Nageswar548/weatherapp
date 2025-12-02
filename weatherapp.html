@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mock Weather Finder (No API Key Needed)</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom font and basic styling */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            min-height: 100vh;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4">
+
+    <!-- Main Application Container -->
+    <div id="app" class="w-full max-w-md bg-white p-6 shadow-xl rounded-xl transition-all duration-300">
+        <h1 class="text-3xl font-extrabold text-gray-800 mb-6 text-center">
+            <svg class="inline-block w-8 h-8 mr-2 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+            Weather Finder (Mock Data)
+        </h1>
+        
+        <!-- Input Group -->
+        <div class="flex space-x-2 mb-6">
+            <input 
+                type="text" 
+                id="cityInput" 
+                value="Paris"
+                placeholder="Enter city name (e.g., Paris)"
+                class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150"
+            >
+            <button 
+                id="searchButton" 
+                class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-150 ease-in-out transform hover:scale-105"
+            >
+                Search
+            </button>
+        </div>
+
+        <!-- Weather Display Area -->
+        <div id="weatherResult" class="min-h-[150px] flex items-center justify-center p-4 border border-gray-200 rounded-lg bg-gray-50">
+        </div>
+    </div>
+
+    <script>
+        // --- Mock Data Setup ---
+        // This object simulates the data returned by a real weather API for demonstration purposes.
+        const MOCK_WEATHER_DATA = {
+            "london": {
+                name: "London",
+                sys: { country: "UK" },
+                main: { temp: 280.15, humidity: 75 }, // Approx 7°C
+                weather: [{ description: "light rain", icon: "10d" }],
+                wind: { speed: 4.1 },
+            },
+            "paris": {
+                name: "Paris",
+                sys: { country: "FR" },
+                main: { temp: 285.65, humidity: 60 }, // Approx 12.5°C
+                weather: [{ description: "few clouds", icon: "02d" }],
+                wind: { speed: 2.5 },
+            },
+            "tokyo": {
+                name: "Tokyo",
+                sys: { country: "JP" },
+                main: { temp: 290.00, humidity: 55 }, // Approx 17°C
+                weather: [{ description: "broken clouds", icon: "04d" }],
+                wind: { speed: 1.8 },
+            },
+            // Fallback for any other city
+            "default": {
+                name: "Unknown City (Mock)",
+                sys: { country: "ZZ" },
+                main: { temp: 295.15, humidity: 50 }, // Approx 22°C
+                weather: [{ description: "clear sky", icon: "01d" }],
+                wind: { speed: 1.0 },
+            }
+        };
+
+        // --- DOM Elements ---
+        const cityInput = document.getElementById('cityInput');
+        const searchButton = document.getElementById('searchButton');
+        const weatherResult = document.getElementById('weatherResult');
+
+        // --- Utility Functions ---
+
+        /**
+         * Converts temperature from Kelvin (default API unit) to Celsius.
+         * @param {number} tempInKelvin
+         * @returns {number} Temperature in Celsius, rounded to the nearest integer.
+         */
+        const kelvinToCelsius = (tempInKelvin) => Math.round(tempInKelvin - 273.15);
+
+        /**
+         * Renders the fetched weather data onto the UI.
+         * @param {object} data - Weather data object (mocked).
+         */
+        const displayWeather = (data) => {
+            const cityName = data.name;
+            const country = data.sys.country;
+            const temp = kelvinToCelsius(data.main.temp);
+            const description = data.weather[0].description;
+            const iconCode = data.weather[0].icon;
+
+            weatherResult.innerHTML = `
+                <div class="text-center">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-1">${cityName}, ${country}</h2>
+                    <img 
+                        src="https://openweathermap.org/img/wn/${iconCode}@2x.png" 
+                        alt="${description}" 
+                        class="w-20 h-20 mx-auto"
+                    >
+                    <p class="text-5xl font-extrabold text-indigo-600">${temp}°C</p>
+                    <p class="text-xl text-gray-600 capitalize">${description}</p>
+                    <p class="text-sm text-gray-400 mt-2">Wind Speed: ${data.wind.speed} m/s | Humidity: ${data.main.humidity}%</p>
+                </div>
+            `;
+        };
+
+        /**
+         * Handles the display of error/not-found messages.
+         * @param {string} message - The message to display.
+         */
+        const displayError = (message) => {
+            weatherResult.innerHTML = `
+                <div class="text-center p-4">
+                    <p class="text-red-500 font-medium">${message}</p>
+                    <p class="text-sm text-gray-500 mt-2">Try searching for London, Paris, or Tokyo.</p>
+                </div>
+            `;
+        };
+
+        /**
+         * Main function to simulate fetching weather data using mock data.
+         * @param {string} city - The name of the city to query.
+         */
+        const fetchWeather = (city) => {
+            const normalizedCity = city.toLowerCase();
+            
+            // Set loading state
+            weatherResult.innerHTML = '<div class="flex items-center space-x-2 text-indigo-600"><svg class="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg><p>Simulating data fetch...</p></div>';
+            searchButton.disabled = true;
+
+            // Simulate network latency with a delay
+            setTimeout(() => {
+                searchButton.disabled = false;
+                
+                const data = MOCK_WEATHER_DATA[normalizedCity] || MOCK_WEATHER_DATA['default'];
+                
+                // If a known city, display its specific mock data
+                if (MOCK_WEATHER_DATA[normalizedCity]) {
+                    displayWeather(data);
+                } 
+                // If an unknown city, display the default mock data and suggest known cities
+                else {
+                    displayWeather(data);
+                }
+
+            }, 1000); // 1-second delay
+        };
+
+        // --- Event Listener ---
+        searchButton.addEventListener('click', () => {
+            const city = cityInput.value.trim();
+            if (city) {
+                fetchWeather(city);
+            } else {
+                displayError("Please enter a city name.");
+            }
+        });
+
+        // Allow pressing Enter key to search
+        cityInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                searchButton.click();
+            }
+        });
+        
+        // --- Initial Load ---
+        // Automatically fetch mock weather for the default city on page load
+        window.addEventListener('load', () => {
+            const initialCity = cityInput.value.trim();
+            if (initialCity) {
+                fetchWeather(initialCity);
+            }
+        });
+
+    </script>
+</body>
+</html>
